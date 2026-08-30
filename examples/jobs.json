@@ -1,0 +1,42 @@
+{
+  "connections": {
+    "orders-source": {
+      "driver": "postgresql",
+      "secret_reference": "env:SOURCE_DATABASE_URL"
+    },
+    "analytics-target": {
+      "driver": "postgresql",
+      "secret_reference": "env:TARGET_DATABASE_URL"
+    }
+  },
+  "jobs": [
+    {
+      "job_id": "orders-to-analytics",
+      "description": "Synchronize changed orders into the analytics database.",
+      "source": "orders-source",
+      "target": "analytics-target",
+      "source_table": "orders",
+      "target_table": "analytics_orders",
+      "target_unique_key": "id",
+      "incremental": {
+        "mode": "composite_watermark",
+        "primary_key_field": "id",
+        "updated_at_field": "updated_at"
+      },
+      "field_mappings": [
+        {"source_field": "id", "target_field": "id", "required": true},
+        {"source_field": "amount", "target_field": "amount", "required": true},
+        {"source_field": "updated_at", "target_field": "updated_at", "required": true}
+      ],
+      "execution": {
+        "batch_size": 500,
+        "max_concurrency": 4,
+        "queue_capacity": 8,
+        "timeout_seconds": 30,
+        "max_retry_attempts": 3
+      },
+      "error_policy": "fail_run",
+      "configuration_version": "v1"
+    }
+  ]
+}
